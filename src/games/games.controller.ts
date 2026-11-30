@@ -10,13 +10,21 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiBody, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+} from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CreateGameDto } from './dto/create-game.dto';
 import { UpdateGameDto } from './dto/update-game.dto';
 import { ListGamesDto } from './dto/list-games.dto';
 import { GamesService } from './games.service';
 import { ListGameReviewsDto } from '../reviews/dto/list-game-reviews.dto';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
 
 @ApiTags('Jogos')
 @ApiBearerAuth()
@@ -25,6 +33,8 @@ import { ListGameReviewsDto } from '../reviews/dto/list-game-reviews.dto';
 export class GamesController {
   constructor(private readonly games: GamesService) {}
 
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
   @Post()
   @ApiOperation({ summary: 'Cadastrar jogo' })
   @ApiBody({ type: CreateGameDto })
@@ -56,23 +66,26 @@ export class GamesController {
     return this.games.findOne(id);
   }
 
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
   @Patch(':id')
   @ApiOperation({ summary: 'Atualizar jogo' })
   @ApiBody({ type: UpdateGameDto })
   @ApiParam({ name: 'id', type: Number, description: 'ID do jogo' })
-  update(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() dto: UpdateGameDto,
-  ) {
+  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateGameDto) {
     return this.games.update(id, dto);
   }
 
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
   @Patch(':id/deactivate')
   @ApiOperation({ summary: 'Desativar jogo' })
   deactivate(@Param('id', ParseIntPipe) id: number) {
     return this.games.deactivate(id);
   }
 
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
   @Patch(':id/activate')
   @ApiOperation({ summary: 'Ativar jogo' })
   activate(@Param('id', ParseIntPipe) id: number) {
@@ -103,6 +116,8 @@ export class GamesController {
     return this.games.findReviewStats(id, query);
   }
 
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
   @Delete(':id')
   @ApiOperation({ summary: 'Excluir jogo' })
   remove(@Param('id', ParseIntPipe) id: number) {

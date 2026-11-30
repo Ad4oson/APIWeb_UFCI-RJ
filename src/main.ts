@@ -8,6 +8,12 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     instrument: ObserveInstrument,
   });
+
+  app.enableCors({
+    origin: 'http://localhost:3001',
+    methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  });
   app.useGlobalPipes(
     new ValidationPipe({
       transform: true,
@@ -16,9 +22,11 @@ async function bootstrap() {
     }),
   );
 
-const config = new DocumentBuilder()
+  const config = new DocumentBuilder()
     .setTitle('API de Aluguéis de Jogos de Tabuleiro - WeB')
-    .setDescription('Sistema desenvolvido para organização de estoque, locações, transações e controle de acesso de jogos.')
+    .setDescription(
+      'Sistema desenvolvido para organização de estoque, locações, transações e controle de acesso de jogos.',
+    )
     .setVersion('1.0')
     .addBearerAuth()
     .addTag('Usuários')

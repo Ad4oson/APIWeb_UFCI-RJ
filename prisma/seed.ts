@@ -10,7 +10,7 @@ function gerarHashSenha(senha: string): string {
 }
 
 async function main() {
-  const senha = gerarHashSenha('123456');
+  const senha = gerarHashSenha('admin123!');
 
   await prisma.usuario.upsert({
     where: { email: 'admin@ufcirj.com' },
@@ -24,7 +24,25 @@ async function main() {
       nome: 'Administrador',
       email: 'admin@ufcirj.com',
       senha,
+      telefone: '21988851234',
       role: 'ADMIN',
+    },
+  });
+
+  await prisma.usuario.upsert({
+    where: { email: 'user@ufcirj.com' },
+    update: {
+      nome: 'UsuarioComum',
+      senha,
+      role: 'USER',
+      ativo: true,
+    },
+    create: {
+      nome: 'UsuarioComum',
+      email: 'user@ufcirj.com',
+      senha,
+      telefone: '21988851234',
+      role: 'USER',
     },
   });
 
