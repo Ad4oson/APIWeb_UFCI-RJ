@@ -5,10 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { randomBytes, scryptSync } from 'node:crypto';
+import { Prisma } from '@prisma/client';
 import { UsersRepository } from './users.repository';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { Prisma } from '@prisma/client';
+import { UpdateOwnUserDto } from './dto/update-own-user.dto';
 import { ListUsersDto } from './dto/list-user.dto';
 
 function gerarHashSenha(senha: string): string {
@@ -22,8 +23,8 @@ export class UsersService {
   constructor(private readonly repository: UsersRepository) {}
 
   async create(dto: CreateUserDto) {
-    const jaExiste = await this.repository.buscarPorEmail(dto.email);
-    if (jaExiste) {
+    const emailExistente = await this.repository.buscarPorEmail(dto.email);
+    if (emailExistente) {
       throw new ConflictException('Este e-mail já está cadastrado.');
     }
 
@@ -32,15 +33,14 @@ export class UsersService {
       throw new ConflictException('Este CPF já está cadastrado.');
     }
 
-    const dadosNovoUsuario = {
+    return this.repository.criar({
       nome: dto.nome,
       email: dto.email,
       senha: gerarHashSenha(dto.senha),
       telefone: dto.telefone,
       cpf: dto.cpf,
-    };
-
-    return this.repository.criar(dadosNovoUsuario);
+      role: dto.role ?? 'USER',
+    });
   }
 
   findAll(query: ListUsersDto) {
@@ -60,31 +60,29 @@ export class UsersService {
   }
 
   async findRentals(id: number) {
-    await this.findOne(id); // valida se o usuário existe primeiro
+    await this.findOne(id);
     return this.repository.buscarAlugueisDoUsuario(id);
   }
 
   async update(id: number, dto: UpdateUserDto) {
     await this.findOne(id);
 
-    // se o cara tentar trocar de email, checa se não bate com o de outro
-    if (dto.email) {
-      const checkEmail = await this.repository.buscarPorEmail(dto.email);
-      if (checkEmail && checkEmail.id !== id) {
+    if (dto.email !== undefined) {
+      const usuarioComEmail = await this.repository.buscarPorEmail(dto.email);
+      if (usuarioComEmail && usuarioComEmail.id !== id) {
         throw new ConflictException('Este e-mail já está cadastrado.');
       }
     }
 
     if (dto.cpf !== undefined) {
-      const cpfExistente = await this.repository.buscarPorCpf(dto.cpf);
-
-      if (cpfExistente && cpfExistente.id !== id) {
+      const usuarioComCpf = await this.repository.buscarPorCpf(dto.cpf);
+      if (usuarioComCpf && usuarioComCpf.id !== id) {
         throw new ConflictException('Este CPF já está cadastrado.');
       }
     }
 
     const { senha, ...dados } = dto;
-    const dadosAtualizados = {
+    const dadosAtualizados: Prisma.UsuarioUpdateInput = {
       ...dados,
       ...(senha !== undefined && { senha: gerarHashSenha(senha) }),
     };
@@ -92,11 +90,33 @@ export class UsersService {
     return this.repository.atualizar(id, dadosAtualizados);
   }
 
+  async updateOwn(userId: number, dto: UpdateOwnUserDto) {
+    if (dto.email === undefined && dto.senha === undefined) {
+      throw new BadRequestException(
+        'Informe um novo e-mail ou uma nova senha.',
+      );
+    }
+
+    await this.findOne(userId);
+
+    if (dto.email !== undefined) {
+      const usuarioComEmail = await this.repository.buscarPorEmail(dto.email);
+      if (usuarioComEmail && usuarioComEmail.id !== userId) {
+        throw new ConflictException('Este e-mail já está cadastrado.');
+      }
+    }
+
+    return this.repository.atualizar(userId, {
+      ...(dto.email !== undefined && { email: dto.email }),
+      ...(dto.senha !== undefined && { senha: gerarHashSenha(dto.senha) }),
+    });
+  }
+
   async deactivate(id: number) {
     await this.findOne(id);
 
-    const pendentes = await this.repository.contarAlugueisAtivos(id);
-    if (pendentes > 0) {
+    const alugueisAtivos = await this.repository.contarAlugueisAtivos(id);
+    if (alugueisAtivos > 0) {
       throw new BadRequestException(
         'Não é possível desativar um usuário com aluguéis em andamento.',
       );
@@ -113,8 +133,8 @@ export class UsersService {
   async remove(id: number) {
     await this.findOne(id);
 
-    const temHistorico = await this.repository.contarHistoricoAlugueis(id);
-    if (temHistorico > 0) {
+    const historico = await this.repository.contarHistoricoAlugueis(id);
+    if (historico > 0) {
       throw new BadRequestException(
         'Não é possível excluir um usuário que possui histórico de aluguéis.',
       );

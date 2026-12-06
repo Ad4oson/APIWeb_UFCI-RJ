@@ -11,6 +11,7 @@ const dadosPublicosUsuario = {
   cpf: true,
   data_cadastro: true,
   ativo: true,
+  role: true,
 } satisfies Prisma.UsuarioSelect;
 
 @Injectable()

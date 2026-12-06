@@ -7,17 +7,25 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
   UseGuards,
   UseInterceptors,
-  Query,
+  Req,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiBody, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { CacheInterceptor } from '@nestjs/cache-manager';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { UsersService } from './users.service';
-import { CacheInterceptor } from '@nestjs/cache-manager';
+import { UpdateOwnUserDto } from './dto/update-own-user.dto';
 import { ListUsersDto } from './dto/list-user.dto';
+import { UsersService } from './users.service';
+
+interface AuthenticatedRequest {
+  user: { id: number; role: string };
+}
 
 @ApiTags('Usuários')
 @ApiBearerAuth()
@@ -26,75 +34,76 @@ import { ListUsersDto } from './dto/list-user.dto';
 export class UsersController {
   constructor(private readonly users: UsersService) {}
 
-  /** Cadastra um usuário com e-mail válido e senha protegida por hash. */
+  @Patch('me')
+  updateMe(
+    @Req() request: AuthenticatedRequest,
+    @Body() dto: UpdateOwnUserDto,
+  ) {
+    return this.users.updateOwn(request.user.id, dto);
+  }
 
   @Post()
-  @ApiBody({ type: CreateUserDto })
-  @ApiOperation({ summary: 'Cadastrar Usuário' })
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
   create(@Body() dto: CreateUserDto) {
     return this.users.create(dto);
   }
 
-  /** Lista os usuários sem expor suas senhas. */
   @Get()
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
   @UseInterceptors(CacheInterceptor)
-  @ApiOperation({ summary: 'Listar usuários com paginação e filtros' })
   findAll(@Query() query: ListUsersDto) {
     return this.users.findAll(query);
   }
 
-  /** Lista somente usuários ativos. */
   @Get('active')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
   @UseInterceptors(CacheInterceptor)
-  @ApiOperation({
-    summary: 'Listar usuários ativos com paginação e filtro por nome',
-  })
   findActive(@Query() query: ListUsersDto) {
     return this.users.findActive(query);
   }
 
-  /** Retorna os aluguéis associados ao usuário. */
-
   @Get(':id/rentals')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
   @UseInterceptors(CacheInterceptor)
-  @ApiOperation({ summary: 'Aluguéis associados ao usuário' })
   findRentals(@Param('id', ParseIntPipe) id: number) {
     return this.users.findRentals(id);
   }
 
-  /** Busca um usuário pelo identificador. */
   @Get(':id')
-  @ApiOperation({ summary: 'Busca usuário pelo id' })
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.users.findOne(id);
   }
 
-  /** Atualiza os dados enviados; a senha nunca é devolvida pela API. */
   @Patch(':id')
-  @ApiBody({ type: UpdateUserDto })
-  @ApiParam({ name: 'id', type: Number, description: 'ID do usuário' })
-  @ApiOperation({ summary: 'Atualizar usuário' })
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateUserDto) {
     return this.users.update(id, dto);
   }
 
-  /** Desativa um usuário que não tenha aluguéis em andamento. */
   @Patch(':id/deactivate')
-  @ApiOperation({ summary: 'Desativa usuário' })
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
   deactivate(@Param('id', ParseIntPipe) id: number) {
     return this.users.deactivate(id);
   }
 
-  /** Reativa um usuário previamente desativado. */
   @Patch(':id/activate')
-  @ApiOperation({ summary: 'Reativa usuário' })
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
   activate(@Param('id', ParseIntPipe) id: number) {
     return this.users.activate(id);
   }
 
-  /** Exclui um usuário somente quando não há aluguéis vinculados. */
   @Delete(':id')
-  @ApiOperation({ summary: 'Deleta usuário' })
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.users.remove(id);
   }
