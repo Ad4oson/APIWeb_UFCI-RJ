@@ -9,49 +9,65 @@ function gerarHashSenha(senha: string): string {
   return `${salt}:${hash}`;
 }
 
+function variavelObrigatoria(nome: string): string {
+  const valor = process.env[nome];
+  if (!valor) throw new Error(`Configure a variável ${nome}.`);
+  return valor;
+}
+
 async function main() {
-  const senha = gerarHashSenha('admin123!');
+  const adminEmail = variavelObrigatoria('SEED_ADMIN_EMAIL');
+  const adminSenha = variavelObrigatoria('SEED_ADMIN_PASSWORD');
+  const userEmail = variavelObrigatoria('SEED_USER_EMAIL');
+  const userSenha = variavelObrigatoria('SEED_USER_PASSWORD');
+
+  if (adminSenha.length < 8 || userSenha.length < 8) {
+    throw new Error('As senhas devem ter pelo menos 8 caracteres.');
+  }
+  if (adminEmail.toLowerCase() === userEmail.toLowerCase()) {
+    throw new Error('Use e-mails diferentes para ADMIN e USER.');
+  }
 
   await prisma.usuario.upsert({
-    where: { email: 'admin@ufcirj.com' },
+    where: { email: adminEmail },
     update: {
       nome: 'Administrador',
-      senha,
+      senha: gerarHashSenha(adminSenha),
       role: 'ADMIN',
       ativo: true,
     },
     create: {
       nome: 'Administrador',
-      email: 'admin@ufcirj.com',
-      senha,
-      telefone: '21988851234',
+      email: adminEmail,
+      senha: gerarHashSenha(adminSenha),
       role: 'ADMIN',
+      ativo: true,
     },
   });
 
   await prisma.usuario.upsert({
-    where: { email: 'user@ufcirj.com' },
+    where: { email: userEmail },
     update: {
-      nome: 'UsuarioComum',
-      senha,
+      nome: 'Usuario comum',
+      senha: gerarHashSenha(userSenha),
       role: 'USER',
       ativo: true,
     },
     create: {
-      nome: 'UsuarioComum',
-      email: 'user@ufcirj.com',
-      senha,
-      telefone: '21988851234',
+      nome: 'Usuario comum',
+      email: userEmail,
+      senha: gerarHashSenha(userSenha),
       role: 'USER',
+      ativo: true,
     },
   });
 
-  console.log('Banco populado com sucesso.');
+  console.log('Usuários iniciais criados/atualizados.');
 }
 
 main()
-  .catch((error: unknown) => {
-    console.error(error);
+  .catch((erro: unknown) => {
+    console.error(erro);
     process.exitCode = 1;
   })
   .finally(async () => {
